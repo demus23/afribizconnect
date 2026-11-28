@@ -4,7 +4,7 @@ import { requestOrder } from '@/lib/agent/order'
 
 export const dynamic = 'force-dynamic'
 
-const HTTP: Record<string, number> = { NOT_FOUND: 404, OPTION_NOT_FOUND: 404, NOT_QUOTED: 409, ALREADY_ORDERED: 409 }
+const HTTP: Record<string, number> = { NOT_FOUND: 404, OPTION_NOT_FOUND: 404, NOT_QUOTED: 409, ALREADY_ORDERED: 409, TERMS_UNAVAILABLE: 422 }
 
 /**
  * Records the buyer's choice of quote option with status PENDING_CONFIRMATION.
@@ -16,10 +16,11 @@ export async function POST(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user?.email) return NextResponse.json({ error: 'Please sign in' }, { status: 401 })
 
-  const { requestId, rank } = await request.json().catch(() => ({}))
+  const { requestId, rank, paymentTerms } = await request.json().catch(() => ({}))
   if (!requestId || typeof rank !== 'number') return NextResponse.json({ error: 'requestId and rank required' }, { status: 400 })
 
-  const result = await requestOrder({ requestId: String(requestId), rank, userEmail: user.email })
+  const terms = typeof paymentTerms === 'string' ? paymentTerms : 'upfront'
+  const result = await requestOrder({ requestId: String(requestId), rank, userEmail: user.email, paymentTerms: terms })
   if (!result.ok) return NextResponse.json({ error: result.message, code: result.code }, { status: HTTP[result.code] })
 
   return NextResponse.json({
@@ -28,5 +29,6 @@ export async function POST(request: NextRequest) {
     rank: result.rank,
     supplier: result.option.supplier,
     landed_total_usd: result.option.landed_total_usd,
+    payment: result.option.payment,
   })
 }

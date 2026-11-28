@@ -5,13 +5,12 @@ import { ORDER_LIST_STATUSES, ORDER_REVIEW_ACTIONS, reviewOrder, type OrderRevie
 
 export const dynamic = 'force-dynamic'
 
-// Same gate as /api/admin/stats (the admin page's data source).
-const ADMIN_EMAILS = ['natnael@afribizconnect.com', process.env.ADMIN_EMAIL || ''].filter(Boolean)
+import { isAdminEmail } from '@/lib/agent/admin'
 
 async function isAdmin() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  return !!user?.email && ADMIN_EMAILS.includes(user.email)
+  return isAdminEmail(user?.email)
 }
 
 /** Lists trade-agent order requests, newest first. */

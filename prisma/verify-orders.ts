@@ -47,7 +47,8 @@ async function main() {
     o.status === ORDER_PENDING ? pass(`status is ${ORDER_PENDING}`) : fail(`status is ${o.status} (legacy) — run with --fix-legacy`)
 
     const quoted = quotes.find(q => q?.rank === sel.rank)
-    quoted && JSON.stringify(quoted) === JSON.stringify(sel)
+    const { payment: _payment, ...selNoPayment } = sel
+    quoted && JSON.stringify(quoted) === JSON.stringify(selNoPayment)
       ? pass('selected option matches the quote shown to the buyer')
       : fail('selected option does not match any quoted option')
 
@@ -127,8 +128,7 @@ async function main() {
 
   // ── 3. Where orders surface ───────────────────────────────────────────────
   console.log('\n3. Visibility')
-  info('No dashboard or admin page lists agent orders yet. Review them in Supabase → Table editor → AgentRequest,')
-  info(`filter status = ${ORDER_PENDING}, or re-run this script.`)
+  info('Orders are listed in the admin panel: /admin → Agent orders (requires ADMIN_EMAIL).')
 
   console.log(`\n${failures === 0 ? 'ALL CHECKS PASSED' : `${failures} CHECK(S) FAILED`}\n`)
 }

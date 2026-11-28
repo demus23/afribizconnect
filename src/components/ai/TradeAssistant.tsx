@@ -1,6 +1,6 @@
 'use client'
 import { useState, useRef, useEffect, Fragment, type ReactNode } from 'react'
-import { X, Send, Loader2, User, Minimize2, Maximize2, Sparkles, Plane, Ship, ChevronDown, ChevronUp, CheckCircle2, ShieldCheck } from 'lucide-react'
+import { X, Send, Loader2, User, Minimize2, Maximize2, Sparkles, Plane, Ship, ChevronDown, ChevronUp, CheckCircle2, ShieldCheck, FileText, Boxes, CalendarClock } from 'lucide-react'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -34,6 +34,11 @@ interface QuoteOption {
   landed_total_usd: number
   reason: string
   landed?: Landed
+  pool?: { other_orders: number; pooled_weight_kg: number; freight_alone_usd: number; freight_pooled_usd: number; saving_usd: number; window_days: number } | null
+  credit?: {
+    simulated: true; eligible: boolean; score: number; limit_usd: number; reason?: string; next_step: string | null
+    options: { terms: 'net30' | 'net60'; days: number; fee_rate: number; fee_usd: number; total_usd: number }[]
+  } | null
 }
 
 interface Message {
@@ -86,8 +91,11 @@ function Formatted({ text }: { text: string }) {
 
 // ─── Quote card ───────────────────────────────────────────────────────────────
 
-function QuoteCard({ option, ordered, disabled, onOrder }: { option: QuoteOption; ordered: boolean; disabled: boolean; onOrder: () => void }) {
+function QuoteCard({ option, requestId, ordered, disabled, onOrder }: { option: QuoteOption; requestId: string; ordered: boolean; disabled: boolean; onOrder: (terms: string) => void }) {
   const [open, setOpen] = useState(false)
+  const [terms, setTerms] = useState<string>('upfront')
+  const credit = option.credit
+  const chosen = credit?.options.find(c => c.terms === terms)
   const l = option.landed
   const mode = (l?.shipping_mode ?? option.shipping_mode) === 'sea' ? 'sea' : 'air'
   const b = l?.breakdown_usd
@@ -152,10 +160,44 @@ function QuoteCard({ option, ordered, disabled, onOrder }: { option: QuoteOption
         </>
       )}
 
-      <button onClick={onOrder} disabled={disabled || ordered}
+      {option.pool && (
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start', background: `${GREEN}12`, border: `1px solid ${GREEN}33`, borderRadius: '8px', padding: '8px 10px', fontSize: '11px', color: INK, lineHeight: 1.45 }}>
+          <Boxes size={13} color={GREEN} style={{ flexShrink: 0, marginTop: '2px' }} />
+          <span><strong>Shared shipment:</strong> {option.pool.other_orders} other order{option.pool.other_orders === 1 ? '' : 's'} to {l?.destination} by {mode} in the last {option.pool.window_days} days. Pooling cuts freight from {usd(option.pool.freight_alone_usd)} to about {usd(option.pool.freight_pooled_usd)}, saving ~{usd(option.pool.saving_usd)} (estimate).</span>
+        </div>
+      )}
+
+      {credit && !ordered && (
+        <div style={{ border: '1px solid #22304F', borderRadius: '8px', padding: '8px 10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: INK, fontWeight: 700 }}>
+            <CalendarClock size={13} color={GOLD} /> Payment
+            <span style={{ fontSize: '9px', fontWeight: 700, letterSpacing: '0.04em', color: '#F5B041', border: '1px solid #F5B04155', borderRadius: '4px', padding: '1px 5px' }}>PAY-LATER SIMULATED · NO LENDER</span>
+          </div>
+          {credit.eligible ? (
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              {[{ terms: 'upfront', label: 'Pay upfront' }, ...credit.options.map(c => ({ terms: c.terms, label: `${c.days} days · +${usd(c.fee_usd)}` }))].map(t => (
+                <button key={t.terms} onClick={() => setTerms(t.terms)} disabled={disabled}
+                  style={{ fontSize: '11px', padding: '5px 9px', borderRadius: '6px', cursor: 'pointer', border: `1px solid ${terms === t.terms ? GOLD : '#22304F'}`, background: terms === t.terms ? `${GOLD}22` : 'transparent', color: terms === t.terms ? GOLD : MUTED, fontWeight: 600 }}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div style={{ fontSize: '11px', color: MUTED }}>Pay-later not available yet: {credit.reason}</div>
+          )}
+          <div style={{ fontSize: '10px', color: MUTED }}>Platform score {credit.score}/100{credit.limit_usd ? ` · limit ${usd(credit.limit_usd)}` : ''}{chosen ? ` · total ${usd(chosen.total_usd)} due in ${chosen.days} days` : ''}</div>
+        </div>
+      )}
+
+      <a href={`/api/agent/documents?requestId=${encodeURIComponent(requestId)}&rank=${option.rank}`} target="_blank" rel="noopener noreferrer"
+        style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: GOLD, textDecoration: 'none' }}>
+        <FileText size={12} /> Customs documents (draft invoice, packing list, checklist)
+      </a>
+
+      <button onClick={() => onOrder(terms)} disabled={disabled || ordered}
         style={{ marginTop: '2px', padding: '8px', borderRadius: '8px', border: 'none', cursor: disabled || ordered ? 'default' : 'pointer', fontSize: '12px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
           background: ordered ? `${GREEN}22` : GOLD, color: ordered ? GREEN : BASE, opacity: disabled && !ordered ? 0.35 : 1 }}>
-        {ordered ? <><CheckCircle2 size={13} /> Pending confirmation</> : `Request order · option ${option.rank}`}
+        {ordered ? <><CheckCircle2 size={13} /> Pending confirmation</> : `Request order · option ${option.rank}${chosen ? ` · ${chosen.days} days` : ''}`}
       </button>
     </div>
   )
@@ -198,15 +240,15 @@ export default function TradeAssistant() {
     } finally { setLoading(false) }
   }
 
-  async function order(msgIndex: number, requestId: string, rank: number) {
+  async function order(msgIndex: number, requestId: string, rank: number, paymentTerms: string) {
     setOrdering(requestId)
     try {
-      const res = await fetch('/api/agent/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ requestId, rank }) })
+      const res = await fetch('/api/agent/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ requestId, rank, paymentTerms }) })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Order failed')
       setMessages(p => [
         ...p.map((m, i) => (i === msgIndex ? { ...m, orderedRank: rank } : m)),
-        { role: 'assistant', content: `Order request recorded for option ${rank} (${data.supplier}, estimated ${usd(data.landed_total_usd)} landed). Status: pending confirmation. No payment has been taken and nothing has shipped. Our team will confirm stock, final freight and price before anything moves.` },
+        { role: 'assistant', content: `Order request recorded for option ${rank} (${data.supplier}, estimated ${usd(data.landed_total_usd)} landed). ${data.payment?.terms && data.payment.terms !== 'upfront' ? `Payment terms: ${data.payment.days} days (simulated pay-later, no lender connected). ` : ''}Status: pending confirmation. No payment has been taken and nothing has shipped. Our team will confirm stock, final freight and price before anything moves.` },
       ])
     } catch (e: any) {
       setMessages(p => [...p, { role: 'assistant', content: e?.message || 'Could not place the order. Please try again.' }])
@@ -284,9 +326,9 @@ export default function TradeAssistant() {
                     {m.role === 'assistant' && m.requestId && !!m.options?.length && (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingLeft: '36px' }}>
                         {m.options.map(o => (
-                          <QuoteCard key={o.rank} option={o} ordered={m.orderedRank === o.rank}
+                          <QuoteCard key={o.rank} option={o} requestId={m.requestId!} ordered={m.orderedRank === o.rank}
                             disabled={m.orderedRank !== undefined || ordering === m.requestId}
-                            onOrder={() => order(i, m.requestId!, o.rank)} />
+                            onOrder={terms => order(i, m.requestId!, o.rank, terms)} />
                         ))}
                       </div>
                     )}

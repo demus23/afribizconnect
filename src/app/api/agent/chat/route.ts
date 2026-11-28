@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { handleBuyerMessage } from '@/lib/agent/handle'
 import type { ChatTurn } from '@/lib/agent/run'
+import { enrichOptions } from '@/lib/agent/enrich'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -24,11 +25,12 @@ export async function POST(request: NextRequest) {
 
   try {
     const result = await handleBuyerMessage({ channel: 'dashboard', userEmail: user.email, text: last.content, history })
+    const options = result.status === 'QUOTED' ? await enrichOptions(result.requestId, result.options, user.email) : result.options
     return NextResponse.json({
       requestId: result.requestId,
       status: result.status,
       replyText: result.replyText,
-      options: result.options,
+      options,
       latencyMs: result.latencyMs,
       toolsUsed: result.trace.map(t => t.tool),
     })

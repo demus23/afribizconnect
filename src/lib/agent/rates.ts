@@ -128,3 +128,23 @@ export function resolveCountry(input: string): string | null {
  * only once real supplier price lists and verification are in place.
  */
 export const DEMO_DATA = process.env.AGENT_DEMO_DATA !== 'false'
+
+/**
+ * Shared-shipment pooling (placeholders, like the rest of this file).
+ * Orders to the same country by the same mode within POOL_WINDOW_DAYS ship
+ * together: one minimum charge, and a consolidated rate per kg.
+ */
+export const POOL_WINDOW_DAYS = 14
+export const POOL_RATE_FACTOR: Record<ShippingMode, number> = { air: 0.85, sea: 0.75 }
+
+/**
+ * Simulated pay-later terms (no lender connected). Fees are illustrative.
+ */
+export const CREDIT_TERMS = [
+  { terms: 'net30', days: 30, feeRate: 0.025, minScore: 45 },
+  { terms: 'net60', days: 60, feeRate: 0.045, minScore: 70 },
+] as const
+export const CREDIT_LIMIT_BY_SCORE: { minScore: number; limitUsd: number }[] = [
+  { minScore: 70, limitUsd: 10_000 },
+  { minScore: 45, limitUsd: 3_000 },
+]
