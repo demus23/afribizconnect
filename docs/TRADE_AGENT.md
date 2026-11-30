@@ -70,3 +70,14 @@ curl -X POST http://localhost:3000/api/agent/quote \
 While the catalog holds the demo price lists, leave `AGENT_DEMO_DATA` unset. Suppliers are then never called
 "verified", quote cards show **DEMO LISTING · NOT VERIFIED**, and prices are labelled as estimates. Set
 `AGENT_DEMO_DATA=false` only when real supplier price lists and verification are in place.
+
+## Demo features (championship)
+
+| Feature | Where | How it works |
+| --- | --- | --- |
+| Customs documents | "Customs documents" link on each quote card and in Admin → Agent orders | `/api/agent/documents` renders a printable draft pack: pro forma / draft commercial invoice, packing list, destination import checklist (`src/lib/agent/customs.ts`), landed-cost estimate. Marked DRAFT; fields only the supplier can know are left "To be completed". |
+| Customs questions | Agent tool `get_customs_requirements` | Agent lists documents and permits per country and category from `customs.ts`, never from memory. |
+| Shared shipment pooling | "Shared shipment" line on quote cards; pool chips in the admin inbox | `src/lib/agent/pooling.ts`: open orders to the same country by the same mode in the last 14 days share one minimum charge and a consolidated rate (`POOL_RATE_FACTOR`). |
+| Pay-later (SIMULATED) | Payment choice on quote cards | `src/lib/agent/credit-score.ts` scores the buyer's platform record (KYB, trust score, confirmed/cancelled orders, account age) into 30/60-day terms and a limit. No lender is connected; terms are re-checked on the server when ordering and stored on the order. |
+
+Pooling and pay-later figures are computed in code and saved with the quote (`src/lib/agent/enrich.ts`); the model does not produce them.

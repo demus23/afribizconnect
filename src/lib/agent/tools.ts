@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { customsRequirements } from './customs'
 import { DEMO_DATA, DESTINATIONS, INSURANCE_RATE, resolveCountry, usdTo, type ShippingMode } from './rates'
 
 /** Tool schemas sent to Claude. Implementations are in `runTool` below. */
@@ -46,6 +47,20 @@ export const TOOL_DEFINITIONS = [
       properties: {
         destination_country: { type: 'string', description: 'ISO code or name: KE, UG, TZ, ET, NG, GH' },
         category: { type: 'string', description: 'Optional, e.g. Electronics, Solar, Food, Textiles, Auto Parts' },
+      },
+      required: ['destination_country'],
+    },
+  },
+  {
+    name: 'get_customs_requirements',
+    description:
+      'List the import documents usually needed to clear goods in a destination country (and extra permits for the product category). ' +
+      'Use for any question about customs, paperwork, certificates or what documents a shipment needs. Never list requirements from memory.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        destination_country: { type: 'string', description: 'ISO code or name: KE, UG, TZ, ET, NG, GH' },
+        category: { type: 'string', description: 'Optional product category, e.g. Electronics, Solar, Food, Pharmaceuticals' },
       },
       required: ['destination_country'],
     },
@@ -99,6 +114,11 @@ export async function runTool(name: string, input: Json): Promise<Json> {
       return calculateLandedCost(input)
     case 'get_duty_rates':
       return getDutyRates(input)
+    case 'get_customs_requirements': {
+      const code = resolveCountry(String(input.destination_country ?? ''))
+      const req = code ? customsRequirements(code, input.category) : null
+      return req ?? { error: `Destination "${input.destination_country}" not supported yet. Supported: ${Object.keys(DESTINATIONS).join(', ')}` }
+    }
     default:
       return { error: `Unknown tool ${name}` }
   }
@@ -159,7 +179,7 @@ async function calculateLandedCost({ catalog_item_id, quantity, destination_coun
   const dest = DESTINATIONS[code]
   const mode: ShippingMode = shipping_mode === 'sea' ? 'sea' : 'air'
 
-  const item = await prisma.catalogItem.findUnique({ where: { id: String(catalog_item_id) }, include: { business: { select: { name: true } } } })
+  const item = await prisma.catalogItem.findUnique({ where: { id: String(catalog_item_id) }, include: { business: { select: { name: true, city: true } } } })
   if (!item) return { error: 'Catalog item not found' }
 
   const qty = Math.max(1, Math.floor(Number(quantity)))
@@ -179,10 +199,18 @@ async function calculateLandedCost({ catalog_item_id, quantity, destination_coun
   const fx = await usdTo(dest.currency)
 
   return {
+    catalog_item_id: item.id,
     product: item.name,
+    category: item.category,
+    hs_code: item.hsCode,
+    unit: item.unit,
+    unit_price_usd: item.unitPriceUsd,
+    weight_kg: r2(weightKg),
     supplier: item.business.name,
+    supplier_city: item.business.city,
     quantity: qty,
     destination: dest.name,
+    destination_code: code,
     shipping_mode: mode,
     transit_days: dest.transitDays[mode],
     breakdown_usd: {

@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { Loader2, CheckCircle2, XCircle, RefreshCw, Package, Plane, Ship } from 'lucide-react'
+import { Loader2, CheckCircle2, XCircle, RefreshCw, Package, Plane, Ship, FileText, Boxes } from 'lucide-react'
 
 interface AgentOrder {
   id: string
@@ -16,8 +16,9 @@ interface AgentOrder {
     supplier: string
     landed_total_usd: number
     reason?: string
+    payment?: { terms: string; days?: number; fee_usd?: number; total_usd?: number; simulated?: boolean }
     landed?: {
-      product: string
+        product: string
       quantity: number
       destination: string
       shipping_mode: string
@@ -42,6 +43,7 @@ export default function AgentOrdersTab({ onCount }: { onCount?: (pending: number
   const [error, setError]     = useState<string | null>(null)
   const [acting, setActing]   = useState<string | null>(null)
   const [filter, setFilter]   = useState<'pending' | 'all'>('pending')
+  const [pools, setPools]     = useState<{ destination: string; mode: string; orders: number; weight_kg: number; window_days: number }[]>([])
 
   async function load() {
     setError(null)
@@ -50,6 +52,7 @@ export default function AgentOrdersTab({ onCount }: { onCount?: (pending: number
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'Failed to load orders')
       setOrders(json.orders)
+      setPools(json.pools ?? [])
       onCount?.(json.orders.filter((o: AgentOrder) => isPending(o.status)).length)
     } catch (e: any) { setError(e.message) }
   }
@@ -75,6 +78,7 @@ export default function AgentOrdersTab({ onCount }: { onCount?: (pending: number
 
   const shown = filter === 'pending' ? orders.filter(o => isPending(o.status)) : orders
 
+
   return (
     <div className="rounded-2xl bg-white border p-6" style={{ borderColor: '#e8edf3' }}>
       <div className="flex items-center justify-between flex-wrap gap-3 mb-1">
@@ -92,6 +96,16 @@ export default function AgentOrdersTab({ onCount }: { onCount?: (pending: number
       <p className="text-xs mb-5" style={{ color: '#94a3b8' }}>
         Confirming or cancelling only changes the status. No payment, escrow or shipment is created — arrange those with the buyer directly.
       </p>
+
+      {pools.length > 0 && (
+        <div className="flex flex-wrap gap-2 mb-4">
+          {pools.map(p => (
+            <span key={`${p.destination}-${p.mode}`} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg" style={{ background: '#f0fdf4', color: '#047857' }}>
+              <Boxes className="h-3.5 w-3.5" /> Pool: {p.orders} orders to {p.destination} by {p.mode} · {p.weight_kg} kg · last {p.window_days} days
+            </span>
+          ))}
+        </div>
+      )}
 
       {shown.length === 0 ? (
         <div className="flex flex-col items-center py-10 gap-2">
@@ -111,6 +125,9 @@ export default function AgentOrdersTab({ onCount }: { onCount?: (pending: number
                     <span className="text-sm font-black" style={{ color: '#0f172a' }}>{l?.product ?? 'Product'}</span>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ color: st.color, background: st.bg }}>{st.label}</span>
                     {l?.demo_data && <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ color: '#b45309', border: '1px solid #fcd34d' }}>DEMO LISTING</span>}
+                    {sel?.payment?.terms && sel.payment.terms !== 'upfront' && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ color: '#7c3aed', background: '#f5f3ff' }}>PAY IN {sel.payment.days} DAYS · SIMULATED</span>
+                    )}
                   </div>
                   <div className="text-xs" style={{ color: '#475569' }}>
                     {l ? `${l.quantity} units` : ''} · {sel?.supplier ?? '—'} · to {l?.destination ?? '—'} ·{' '}
@@ -123,6 +140,12 @@ export default function AgentOrdersTab({ onCount }: { onCount?: (pending: number
                     Buyer {o.userEmail ?? o.buyerPhone ?? 'unknown'} · via {o.channel} · {o.orderedAt ? new Date(o.orderedAt).toLocaleString() : ''}
                   </div>
                   <div className="text-xs italic truncate" style={{ color: '#94a3b8' }}>“{o.inputText}”</div>
+                  {sel && (
+                    <a href={`/api/agent/documents?requestId=${encodeURIComponent(o.id)}&rank=${sel.rank}`} target="_blank" rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-bold" style={{ color: '#1e40af' }}>
+                      <FileText className="h-3 w-3" /> Documents
+                    </a>
+                  )}
                 </div>
 
                 <div className="text-right shrink-0">

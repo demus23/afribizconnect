@@ -5,13 +5,13 @@ import { ORDER_LIST_STATUSES, ORDER_REVIEW_ACTIONS, reviewOrder, type OrderRevie
 
 export const dynamic = 'force-dynamic'
 
-// Same gate as /api/admin/stats (the admin page's data source).
-const ADMIN_EMAILS = ['natnael@afribizconnect.com', process.env.ADMIN_EMAIL || ''].filter(Boolean)
+import { isAdminEmail } from '@/lib/agent/admin'
+import { openPools } from '@/lib/agent/pooling'
 
 async function isAdmin() {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  return !!user?.email && ADMIN_EMAILS.includes(user.email)
+  return isAdminEmail(user?.email)
 }
 
 /** Lists trade-agent order requests, newest first. */
@@ -27,7 +27,8 @@ export async function GET() {
       status: true, selectedOption: true, orderedAt: true, updatedAt: true,
     },
   })
-  return NextResponse.json({ orders: rows })
+  const pools = await openPools().catch(() => [])
+  return NextResponse.json({ orders: rows, pools })
 }
 
 /** Confirms or cancels a pending order. Status change only: no payment, escrow or shipment is created. */
