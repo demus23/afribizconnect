@@ -18,8 +18,7 @@ interface AgentOrder {
     reason?: string
     payment?: { terms: string; days?: number; fee_usd?: number; total_usd?: number; simulated?: boolean }
     landed?: {
-      weight_kg?: number
-      product: string
+        product: string
       quantity: number
       destination: string
       shipping_mode: string
@@ -44,6 +43,7 @@ export default function AgentOrdersTab({ onCount }: { onCount?: (pending: number
   const [error, setError]     = useState<string | null>(null)
   const [acting, setActing]   = useState<string | null>(null)
   const [filter, setFilter]   = useState<'pending' | 'all'>('pending')
+  const [pools, setPools]     = useState<{ destination: string; mode: string; orders: number; weight_kg: number; window_days: number }[]>([])
 
   async function load() {
     setError(null)
@@ -52,6 +52,7 @@ export default function AgentOrdersTab({ onCount }: { onCount?: (pending: number
       const json = await res.json()
       if (!res.ok) throw new Error(json.error || 'Failed to load orders')
       setOrders(json.orders)
+      setPools(json.pools ?? [])
       onCount?.(json.orders.filter((o: AgentOrder) => isPending(o.status)).length)
     } catch (e: any) { setError(e.message) }
   }
@@ -77,19 +78,6 @@ export default function AgentOrdersTab({ onCount }: { onCount?: (pending: number
 
   const shown = filter === 'pending' ? orders.filter(o => isPending(o.status)) : orders
 
-  // Shipment pools: open (pending or confirmed) orders grouped by destination and mode.
-  const pools = Object.values(
-    orders
-      .filter(o => o.status !== 'CANCELLED' && o.selectedOption?.landed)
-      .reduce<Record<string, { key: string; destination: string; mode: string; count: number; kg: number }>>((acc, o) => {
-        const l = o.selectedOption!.landed!
-        const key = `${l.destination}|${l.shipping_mode}`
-        acc[key] ??= { key, destination: l.destination, mode: l.shipping_mode, count: 0, kg: 0 }
-        acc[key].count += 1
-        acc[key].kg += l.weight_kg ?? 0
-        return acc
-      }, {}),
-  ).filter(p => p.count > 1)
 
   return (
     <div className="rounded-2xl bg-white border p-6" style={{ borderColor: '#e8edf3' }}>
@@ -112,8 +100,8 @@ export default function AgentOrdersTab({ onCount }: { onCount?: (pending: number
       {pools.length > 0 && (
         <div className="flex flex-wrap gap-2 mb-4">
           {pools.map(p => (
-            <span key={p.key} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg" style={{ background: '#f0fdf4', color: '#047857' }}>
-              <Boxes className="h-3.5 w-3.5" /> Pool: {p.count} orders to {p.destination} by {p.mode}{p.kg ? ` · ${Math.round(p.kg)} kg` : ''}
+            <span key={`${p.destination}-${p.mode}`} className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg" style={{ background: '#f0fdf4', color: '#047857' }}>
+              <Boxes className="h-3.5 w-3.5" /> Pool: {p.orders} orders to {p.destination} by {p.mode} · {p.weight_kg} kg · last {p.window_days} days
             </span>
           ))}
         </div>

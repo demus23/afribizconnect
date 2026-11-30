@@ -6,6 +6,7 @@ import { ORDER_LIST_STATUSES, ORDER_REVIEW_ACTIONS, reviewOrder, type OrderRevie
 export const dynamic = 'force-dynamic'
 
 import { isAdminEmail } from '@/lib/agent/admin'
+import { openPools } from '@/lib/agent/pooling'
 
 async function isAdmin() {
   const supabase = await createClient()
@@ -26,7 +27,8 @@ export async function GET() {
       status: true, selectedOption: true, orderedAt: true, updatedAt: true,
     },
   })
-  return NextResponse.json({ orders: rows })
+  const pools = await openPools().catch(() => [])
+  return NextResponse.json({ orders: rows, pools })
 }
 
 /** Confirms or cancels a pending order. Status change only: no payment, escrow or shipment is created. */

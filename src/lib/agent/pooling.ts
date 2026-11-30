@@ -17,7 +17,7 @@ export interface PoolEstimate {
 }
 
 /** Weight of an existing order's chosen option (older quotes have no weight_kg; derive it from freight). */
-function orderWeight(landed: any, code: string, mode: ShippingMode): number {
+export function orderWeight(landed: any, code: string, mode: ShippingMode): number {
   if (typeof landed?.weight_kg === 'number') return landed.weight_kg
   const rate = DESTINATIONS[code]?.freightUsdPerKg[mode]
   const freight = landed?.breakdown_usd?.freight
@@ -56,6 +56,33 @@ export async function poolEstimate(opts: { code: string; mode: ShippingMode; wei
   }
 }
 
-function codeFromName(name?: string) {
+export function codeFromName(name?: string) {
   return Object.entries(DESTINATIONS).find(([, d]) => d.name === name)?.[0]
+}
+
+/**
+ * Open shipment pools for the admin inbox: pending or confirmed orders from the
+ * last POOL_WINDOW_DAYS, grouped by destination and mode (same rules as the quote card).
+ */
+export async function openPools() {
+  const since = new Date(Date.now() - POOL_WINDOW_DAYS * 864e5)
+  const rows = await prisma.agentRequest.findMany({
+    where: { status: { in: POOLABLE }, orderedAt: { gte: since } },
+    select: { selectedOption: true },
+    take: 500,
+  })
+  const groups: Record<string, { destination: string; mode: string; orders: number; weight_kg: number }> = {}
+  for (const r of rows as { selectedOption: any }[]) {
+    const l = r.selectedOption?.landed
+    const code = l?.destination_code ?? codeFromName(l?.destination)
+    const mode = l?.shipping_mode as ShippingMode
+    if (!code || (mode !== 'air' && mode !== 'sea')) continue
+    const key = `${code}|${mode}`
+    groups[key] ??= { destination: DESTINATIONS[code].name, mode, orders: 0, weight_kg: 0 }
+    groups[key].orders += 1
+    groups[key].weight_kg += orderWeight(l, code, mode)
+  }
+  return Object.values(groups)
+    .filter(g => g.orders > 1)
+    .map(g => ({ ...g, weight_kg: Math.round(g.weight_kg), window_days: POOL_WINDOW_DAYS }))
 }
