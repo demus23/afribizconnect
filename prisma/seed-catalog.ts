@@ -51,7 +51,7 @@ async function main() {
     }
     await prisma.catalogItem.deleteMany({ where: { businessId: business.id } })
     for (const item of items) {
-      await prisma.catalogItem.create({ data: { ...item, businessId: business.id } })
+      await prisma.catalogItem.create({ data: { ...item, businessId: business.id, isDemo: true } })
       created++
     }
   }

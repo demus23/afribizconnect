@@ -270,6 +270,10 @@ model CatalogItem {
   leadTimeDays    Int?
   inStockDubai    Boolean  @default(true)
   isActive        Boolean  @default(true)
+  // Demo price list rows (prisma/seed-catalog.ts) are labelled "demo listing" and never
+  // shown as verified. Defaults to true so rows that existed before this column stay demo;
+  // supplier uploads (/api/catalog) set it to false.
+  isDemo          Boolean  @default(true)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
