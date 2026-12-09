@@ -116,7 +116,7 @@ export default function CatalogManager({ businessId }: { businessId?: string }) 
 
         <div className="mt-4 grid gap-3">
           <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={e => onFile(e.target.files?.[0])} className="text-sm" />
-          <textarea value={csv} onChange={e => { setCsv(e.target.value); setPreview(null) }} rows={5} placeholder="…or paste CSV here (first row: name,category,unit_price_usd,unit,moq,weight_kg_per_unit,hs_code,lead_time_days,in_stock_dubai,keywords)"
+          <textarea value={csv} onChange={e => { setCsv(e.target.value); setPreview(null) }} rows={5} placeholder="…or paste CSV here, or copy the cells from Excel including the header row (first row: name,category,unit_price_usd,unit,moq,weight_kg_per_unit,hs_code,lead_time_days,in_stock_dubai,keywords)"
             className={`${input} font-mono text-xs`} style={{ borderColor: LINE }} />
           <div className="flex items-center gap-3 flex-wrap">
             <select value={mode} onChange={e => setMode(e.target.value as 'append' | 'replace')} className="rounded-lg border px-3 py-2 text-xs" style={{ borderColor: LINE }}>

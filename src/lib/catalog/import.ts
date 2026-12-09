@@ -35,11 +35,22 @@ export interface CatalogInput {
 
 export interface RowError { row: number; field: string; message: string }
 
-/** RFC 4180 CSV: quoted fields, "" escapes, commas and line breaks inside quotes. */
+/** Delimiter of the header line: comma (CSV), tab (cells copied from Excel) or semicolon (Excel in some locales). */
+export function detectDelimiter(text: string): ',' | '\t' | ';' {
+  const first = text.replace(/^\uFEFF/, '').split(/\r?\n/, 1)[0] ?? ''
+  const count = (d: string) => first.split(d).length - 1
+  const tabs = count('\t'), semis = count(';'), commas = count(',')
+  if (tabs > 0 && tabs >= commas) return '\t'
+  if (semis > commas) return ';'
+  return ','
+}
+
+/** RFC 4180 CSV: quoted fields, "" escapes, delimiters and line breaks inside quotes. Also reads tab- or semicolon-separated text. */
 export function parseCsv(text: string): string[][] {
   const rows: string[][] = []
   let field = '', row: string[] = [], quoted = false
   const src = text.replace(/^﻿/, '')
+  const delim = detectDelimiter(src)
   for (let i = 0; i < src.length; i++) {
     const c = src[i]
     if (quoted) {
@@ -47,7 +58,7 @@ export function parseCsv(text: string): string[][] {
       else if (c === '"') quoted = false
       else field += c
     } else if (c === '"' && field === '') quoted = true
-    else if (c === ',') { row.push(field); field = '' }
+    else if (c === delim) { row.push(field); field = '' }
     else if (c === '\n' || c === '\r') {
       if (c === '\r' && src[i + 1] === '\n') i++
       row.push(field); field = ''
@@ -99,7 +110,9 @@ export function validateRow(raw: Record<string, unknown>, row: number): { item?:
   const weight = num(raw.weight_kg_per_unit)
   if (!(weight > 0) || weight > 50_000) err('weight_kg_per_unit', 'Weight per unit (kg) must be a number above 0; freight is priced from it')
 
-  const hs = str('hs_code')
+  let hs = str('hs_code')
+  // Excel drops trailing zeros: 8513.10 becomes 8513.1, so pad an odd last group back.
+  if (/^\d{4}(\.\d{2})*\.\d$/.test(hs)) hs += '0'
   if (hs && !/^\d{4}(\.?\d{2}){0,3}$/.test(hs)) err('hs_code', 'HS code should look like 8513.10 or 85131000')
 
   const leadRaw = str('lead_time_days')
