@@ -75,7 +75,7 @@ export async function updateSession(request: NextRequest) {
   // Protected routes — redirect to login if not authenticated
   const protectedPaths = [
     '/dashboard', '/marketplace', '/invest', '/sourcing',
-    '/logistics', '/trade', '/messages', '/network', '/settings',
+    '/logistics', '/trade', '/messages', '/network', '/settings', '/catalog',
   ]
 
   const isProtected = protectedPaths.some(p => pathname.startsWith(p))

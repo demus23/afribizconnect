@@ -67,7 +67,7 @@ curl -X POST http://localhost:3000/api/agent/quote \
 
 ## Demo data
 
-While the catalog holds the demo price lists, leave `AGENT_DEMO_DATA` unset. Suppliers are then never called
+Demo labelling is now per catalog row (see "Supplier price lists" below).
 "verified", quote cards show **DEMO LISTING · NOT VERIFIED**, and prices are labelled as estimates. Set
 `AGENT_DEMO_DATA=false` only when real supplier price lists and verification are in place.
 
@@ -81,3 +81,15 @@ While the catalog holds the demo price lists, leave `AGENT_DEMO_DATA` unset. Sup
 | Pay-later (SIMULATED) | Payment choice on quote cards | `src/lib/agent/credit-score.ts` scores the buyer's platform record (KYB, trust score, confirmed/cancelled orders, account age) into 30/60-day terms and a limit. No lender is connected; terms are re-checked on the server when ordering and stored on the order. |
 
 Pooling and pay-later figures are computed in code and saved with the quote (`src/lib/agent/enrich.ts`); the model does not produce them.
+
+## Supplier price lists and pilot metrics
+
+| What | Where | Notes |
+| --- | --- | --- |
+| Suppliers manage their own price list | Sidebar → My Price List (`/catalog`) | CSV upload (template download, check, then import; nothing saved while any row has an error) or one product at a time; switch items on/off. Requires a business profile. |
+| Admin manages any supplier's list | Admin → Price lists | Pick a business, same tools. |
+| API | `/api/catalog` | GET list, POST `{csv, mode}` or `{item}`, PATCH `{id, isActive}`; owner or admin only. Uploads are real listings (`isDemo: false`). |
+| Demo labelling | `CatalogItem.isDemo` | Per row: seeded demo rows stay demo; real uploads are not. Real listings rank first in search. `AGENT_DEMO_DATA=true` forces every listing to show as demo. |
+| Pilot metrics | Admin → Agent metrics (`/api/admin/agent-metrics?days=30`) | Requests, quote rate, time to quote (median, p90), orders, confirm rate, buyers and repeat buyers, top destinations. Excludes test and verification runs. |
+
+After pulling this change run `pnpm prisma db push` (adds `CatalogItem.isDemo`, default true so existing demo rows keep their label).

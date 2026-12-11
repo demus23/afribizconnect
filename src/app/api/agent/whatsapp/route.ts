@@ -3,7 +3,8 @@ import { handleBuyerMessage } from '@/lib/agent/handle'
 import { downloadMedia, markRead, sendText, transcribe, verifySignature } from '@/lib/agent/whatsapp'
 
 export const dynamic = 'force-dynamic'
-export const maxDuration = 60
+// The reply runs after the 200 response and counts toward this limit; a quote can take over a minute.
+export const maxDuration = 300
 
 // WhatsApp retries webhooks; skip message ids already seen by this instance.
 const seen = new Set<string>()
@@ -67,7 +68,10 @@ async function processMessage(msg: any) {
       return
     }
 
+    await sendText(from, 'Got it, pricing that for you now. This takes about 30 seconds.')
+    const started = Date.now()
     const result = await handleBuyerMessage({ channel: 'whatsapp', buyerPhone: from, text })
+    console.log('WhatsApp reply ready', { ms: Date.now() - started, status: result.status })
     await sendText(from, result.replyText)
   } catch (e) {
     console.error('Trade agent failed', e)

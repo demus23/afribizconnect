@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { customsRequirements } from './customs'
-import { DEMO_DATA, DESTINATIONS, INSURANCE_RATE, resolveCountry, usdTo, type ShippingMode } from './rates'
+import { FORCE_DEMO, DESTINATIONS, INSURANCE_RATE, resolveCountry, usdTo, type ShippingMode } from './rates'
 
 /** Tool schemas sent to Claude. Implementations are in `runTool` below. */
 export const TOOL_DEFINITIONS = [
@@ -102,7 +102,7 @@ type Json = Record<string, any>
 
 type CatalogRow = {
   id: string; name: string; category: string; unitPriceUsd: number; unit: string; moq: number
-  weightKgPerUnit: number; leadTimeDays: number | null; inStockDubai: boolean
+  weightKgPerUnit: number; leadTimeDays: number | null; inStockDubai: boolean; isDemo: boolean
   business: { name: string; city: string | null; country: string; trustScore: number; verificationStatus: string }
 }
 
@@ -123,6 +123,8 @@ export async function runTool(name: string, input: Json): Promise<Json> {
       return { error: `Unknown tool ${name}` }
   }
 }
+
+const isDemoRow = (i: { isDemo?: boolean }) => FORCE_DEMO || i.isDemo !== false
 
 async function searchCatalog({ keywords = [], category, quantity }: Json) {
   const words: string[] = (keywords as string[]).map(k => k.toLowerCase().trim()).filter(Boolean)
@@ -145,7 +147,8 @@ async function searchCatalog({ keywords = [], category, quantity }: Json) {
 
   const results = items
     .filter(i => !quantity || i.moq <= quantity)
-    .sort((a, b) => b.business.trustScore - a.business.trustScore)
+    // Real supplier listings first, then by supplier trust.
+    .sort((a, b) => Number(isDemoRow(a)) - Number(isDemoRow(b)) || b.business.trustScore - a.business.trustScore)
     .slice(0, 8)
     .map(i => ({
       catalog_item_id: i.id,
@@ -159,8 +162,8 @@ async function searchCatalog({ keywords = [], category, quantity }: Json) {
       in_stock_dubai: i.inStockDubai,
       supplier: i.business.name,
       supplier_city: i.business.city,
-      supplier_verified: !DEMO_DATA && i.business.verificationStatus === 'VERIFIED',
-      demo_listing: DEMO_DATA,
+      supplier_verified: !isDemoRow(i) && i.business.verificationStatus === 'VERIFIED',
+      demo_listing: isDemoRow(i),
       supplier_trust_score: i.business.trustScore,
     }))
 
@@ -169,7 +172,7 @@ async function searchCatalog({ keywords = [], category, quantity }: Json) {
     count: results.length,
     results,
     dropped_for_moq: droppedForMoq,
-    ...(DEMO_DATA ? { data_note: 'DEMO price lists: suppliers are not independently verified and prices are illustrative.' } : {}),
+    ...(results.some(r => r.demo_listing) ? { data_note: 'Results marked demo_listing come from DEMO price lists: those suppliers are not verified and their prices are illustrative.' } : {}),
   }
 }
 
@@ -230,7 +233,7 @@ async function calculateLandedCost({ catalog_item_id, quantity, destination_coun
     fx_rate: fx.rate,
     fx_live: fx.live,
     is_estimate: true,
-    demo_data: DEMO_DATA,
+    demo_data: isDemoRow(item),
   }
 }
 

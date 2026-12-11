@@ -123,11 +123,10 @@ export function resolveCountry(input: string): string | null {
 }
 
 /**
- * While the catalog holds demo price lists (prisma/seed-catalog.ts), supplier
- * "verification" and prices are not commercial facts. Set AGENT_DEMO_DATA=false
- * only once real supplier price lists and verification are in place.
+ * Demo labelling is per catalog row (CatalogItem.isDemo). Set AGENT_DEMO_DATA=true to
+ * label EVERY listing as demo, e.g. for a recorded demo on a shared database.
  */
-export const DEMO_DATA = process.env.AGENT_DEMO_DATA !== 'false'
+export const FORCE_DEMO = process.env.AGENT_DEMO_DATA === 'true'
 
 /**
  * Shared-shipment pooling (placeholders, like the rest of this file).

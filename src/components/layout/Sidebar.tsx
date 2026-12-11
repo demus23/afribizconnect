@@ -6,12 +6,13 @@ import {
   LayoutDashboard, ShoppingBag, TrendingUp, Globe2,
   Truck, RefreshCw, MessageSquare, Users, Settings,
   BarChart3, Shield, Zap, Bell, Gift, Code2, ShieldCheck,
-  PieChart, Lightbulb, BookOpen
+  PieChart, Lightbulb, BookOpen, Package
 } from 'lucide-react'
 
 const NAV = [
   { href: '/dashboard',    label: 'Overview',       icon: LayoutDashboard },
   { href: '/marketplace',  label: 'Suppliers',      icon: ShoppingBag,   badge: 'NEW' },
+  { href: '/catalog',      label: 'My Price List',  icon: Package },
   { href: '/invest',       label: 'Deal Flow',      icon: TrendingUp },
   { href: '/sourcing',     label: 'RFQ Desk',       icon: Globe2 },
   { href: '/logistics',    label: 'Logistics',      icon: Truck },
