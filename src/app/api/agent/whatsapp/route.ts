@@ -27,6 +27,14 @@ export async function POST(request: NextRequest) {
   const body = JSON.parse(raw)
   const messages: any[] = body?.entry?.flatMap((e: any) => e.changes?.flatMap((c: any) => c.value?.messages ?? []) ?? []) ?? []
 
+  // Delivery receipts: Meta accepts a send, then reports here if it could not deliver it.
+  const statuses: any[] = body?.entry?.flatMap((e: any) => e.changes?.flatMap((c: any) => c.value?.statuses ?? []) ?? []) ?? []
+  for (const st of statuses) {
+    if (st.status === 'failed') console.error('WhatsApp delivery failed', { to: st.recipient_id, errors: st.errors })
+    else console.log('WhatsApp delivery', st.status, st.recipient_id)
+  }
+  if (!messages.length && !statuses.length) console.log('WhatsApp webhook without messages', raw.slice(0, 500))
+
   for (const msg of messages) {
     if (seen.has(msg.id)) continue
     seen.add(msg.id)

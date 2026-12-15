@@ -24,7 +24,9 @@ export async function sendText(to: string, body: string) {
     headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body: body.slice(0, 4000) } }),
   })
-  if (!res.ok) console.error('WhatsApp send failed', res.status, await res.text())
+  const out = await res.text()
+  if (!res.ok) console.error('WhatsApp send failed', res.status, out)
+  else console.log('WhatsApp send accepted', { to, from_id: process.env.WHATSAPP_PHONE_NUMBER_ID, response: out.slice(0, 300) })
 }
 
 export async function markRead(messageId: string) {
