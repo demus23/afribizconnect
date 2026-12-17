@@ -1,5 +1,6 @@
 import { after, NextRequest, NextResponse } from 'next/server'
 import { handleBuyerMessage } from '@/lib/agent/handle'
+import { createSourcingRequest } from '@/lib/rfq/sourcing'
 import { downloadMedia, markRead, sendText, transcribe, verifySignature } from '@/lib/agent/whatsapp'
 
 export const dynamic = 'force-dynamic'
@@ -80,7 +81,16 @@ async function processMessage(msg: any) {
     const started = Date.now()
     const result = await handleBuyerMessage({ channel: 'whatsapp', buyerPhone: from, text })
     console.log('WhatsApp reply ready', { ms: Date.now() - started, status: result.status })
-    await sendText(from, result.replyText)
+    let reply = result.replyText
+    // Nothing in the catalog: ask matching suppliers for quotes; their prices come back here.
+    if (result.status === 'NO_MATCH' && result.request) {
+      const sourced = await createSourcingRequest({ request: result.request, agentRequestId: result.requestId, buyerPhone: from }).catch(e => {
+        console.error('Sourcing request failed', e)
+        return null
+      })
+      if (sourced?.ok && sourced.invited > 0) reply += `\n\nI've asked ${sourced.invited} supplier${sourced.invited === 1 ? '' : 's'} for prices. I'll message you here when quotes arrive.`
+    }
+    await sendText(from, reply)
   } catch (e) {
     console.error('Trade agent failed', e)
     await sendText(from, 'Sorry, something went wrong on our side. A team member will follow up shortly.').catch(() => {})

@@ -1,5 +1,6 @@
 'use client'
 import { useState, useEffect } from 'react'
+import SupplierQuotes from '@/components/rfq/SupplierQuotes'
 import { Plus, Package, Clock, CheckCircle2, XCircle, Loader2, AlertCircle, ChevronDown, X, FileText, Globe2, DollarSign, Calendar } from 'lucide-react'
 
 const CATEGORIES = ['Electronics','FMCG','Textiles','Auto Parts','Agriculture','Pharmaceuticals','Machinery','Building Materials','Food & Beverages','Chemicals','Medical Devices','Cosmetics','Steel & Metal']
@@ -87,6 +88,8 @@ export default function SourcingPage() {
           <Plus className="h-4 w-4" /> Post new RFQ
         </button>
       </div>
+
+      <SupplierQuotes />
 
       {/* Success toast */}
       {success && (

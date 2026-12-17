@@ -5,7 +5,8 @@ import type { ChatTurn } from '@/lib/agent/run'
 import { enrichOptions } from '@/lib/agent/enrich'
 
 export const dynamic = 'force-dynamic'
-export const maxDuration = 60
+// A full quote can take over a minute.
+export const maxDuration = 300
 
 /** Dashboard chat → trade agent. Requires a signed-in user. */
 export async function POST(request: NextRequest) {
@@ -31,6 +32,7 @@ export async function POST(request: NextRequest) {
       status: result.status,
       replyText: result.replyText,
       options,
+      canSource: !!result.request && (result.status === 'NO_MATCH' || result.status === 'QUOTED'),
       latencyMs: result.latencyMs,
       toolsUsed: result.trace.map(t => t.tool),
     })

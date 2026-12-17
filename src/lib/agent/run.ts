@@ -25,7 +25,8 @@ Rules:
 - Never say an order is placed, paid or shipped. Ordering only sends a request that our team confirms.
 - Do not mention shipment pooling, pay-later terms or document downloads yourself: the app shows those under each option.
 - Only call a supplier "verified" when search_catalog returns supplier_verified: true. If any result has demo_listing: true, say once that those are demo listings with illustrative prices; never present them as verified or confirmed.
-- If nothing matches, use status NO_MATCH and say we will source it and come back.
+- If nothing matches, use status NO_MATCH, fill request, and say we will ask our Dubai suppliers for quotes and come back with prices. Do not promise how many suppliers or how fast.
+- Fill request on QUOTED replies too, so the buyer can ask more suppliers for quotes.
 - Reply in the buyer's language.
 
 Reply format (under 900 characters, plain text):
@@ -39,10 +40,21 @@ export interface ChatTurn {
   content: string
 }
 
+export interface BuyerRequest {
+  product: string
+  quantity: number
+  unit?: string
+  destination_country: string
+  category: string
+  details?: string
+}
+
 export interface AgentResult {
   status: 'QUOTED' | 'NEEDS_INFO' | 'ANSWERED' | 'NO_MATCH' | 'FAILED'
   replyText: string
   options: any[]
+  /** Structured buyer request (product, quantity, destination…), when the agent could work it out. */
+  request?: BuyerRequest
   trace: { tool: string; input: any; output: any }[]
 }
 
@@ -100,6 +112,7 @@ export async function runTradeAgent(input: string | ChatTurn[]): Promise<AgentRe
         status: final.input.status,
         replyText: final.input.reply_text,
         options: withBreakdowns(final.input.options ?? [], trace),
+        request: final.input.request?.product && final.input.request?.quantity > 0 ? final.input.request : undefined,
         trace,
       }
     }

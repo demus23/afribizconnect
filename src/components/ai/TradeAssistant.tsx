@@ -1,6 +1,6 @@
 'use client'
 import { useState, useRef, useEffect, Fragment, type ReactNode } from 'react'
-import { X, Send, Loader2, User, Minimize2, Maximize2, Sparkles, Plane, Ship, ChevronDown, ChevronUp, CheckCircle2, ShieldCheck, FileText, Boxes, CalendarClock } from 'lucide-react'
+import { X, Send, Loader2, User, Minimize2, Maximize2, Sparkles, Plane, Ship, Megaphone, ChevronDown, ChevronUp, CheckCircle2, ShieldCheck, FileText, Boxes, CalendarClock } from 'lucide-react'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -48,6 +48,8 @@ interface Message {
   status?: string
   options?: QuoteOption[]
   orderedRank?: number
+  canSource?: boolean
+  sourced?: { invited: number }
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -212,6 +214,7 @@ export default function TradeAssistant() {
   const [input, setInput]       = useState('')
   const [loading, setLoading]   = useState(false)
   const [ordering, setOrdering] = useState<string | null>(null)
+  const [sourcing, setSourcing] = useState<string | null>(null)
   const [pulse, setPulse]       = useState(true)
   const bottomRef = useRef<HTMLDivElement>(null)
   const inputRef  = useRef<HTMLInputElement>(null)
@@ -234,7 +237,7 @@ export default function TradeAssistant() {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Request failed')
-      setMessages(p => [...p, { role: 'assistant', content: data.replyText, requestId: data.requestId, status: data.status, options: data.options }])
+      setMessages(p => [...p, { role: 'assistant', content: data.replyText, requestId: data.requestId, status: data.status, options: data.options, canSource: data.canSource }])
     } catch (e: any) {
       setMessages(p => [...p, { role: 'assistant', content: e?.message || 'Sorry, something went wrong. Please try again.' }])
     } finally { setLoading(false) }
@@ -253,6 +256,23 @@ export default function TradeAssistant() {
     } catch (e: any) {
       setMessages(p => [...p, { role: 'assistant', content: e?.message || 'Could not place the order. Please try again.' }])
     } finally { setOrdering(null) }
+  }
+
+  async function askSuppliers(msgIndex: number, requestId: string) {
+    setSourcing(requestId)
+    try {
+      const res = await fetch('/api/agent/rfq', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ requestId }) })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Could not send the request')
+      setMessages(p => [
+        ...p.map((m, i) => (i === msgIndex ? { ...m, sourced: { invited: data.invited } } : m)),
+        { role: 'assistant', content: data.invited
+            ? `Sent to ${data.invited} supplier${data.invited === 1 ? '' : 's'}. Their quotes will appear under **RFQ Desk**, priced to your door, and we'll email you when one arrives.`
+            : 'Request saved. No supplier on AfriBizConnect sells this yet, so our team will source it and add quotes under **RFQ Desk**.' },
+      ])
+    } catch (e: any) {
+      setMessages(p => [...p, { role: 'assistant', content: e?.message || 'Could not send the request. Please try again.' }])
+    } finally { setSourcing(null) }
   }
 
   const avatar = (role: Message['role']) => (
@@ -330,6 +350,15 @@ export default function TradeAssistant() {
                             disabled={m.orderedRank !== undefined || ordering === m.requestId}
                             onOrder={terms => order(i, m.requestId!, o.rank, terms)} />
                         ))}
+                      </div>
+                    )}
+                    {m.role === 'assistant' && m.requestId && m.canSource && (
+                      <div style={{ paddingLeft: '36px' }}>
+                        <button onClick={() => askSuppliers(i, m.requestId!)} disabled={!!m.sourced || sourcing === m.requestId}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 800, padding: '7px 12px', borderRadius: '10px', cursor: m.sourced ? 'default' : 'pointer', background: m.sourced ? 'transparent' : `${GOLD}1F`, border: `1px solid ${GOLD}55`, color: GOLD, opacity: sourcing === m.requestId ? 0.6 : 1 }}>
+                          {sourcing === m.requestId ? <Loader2 size={12} style={{ animation: 'spinAI 1s linear infinite' }} /> : m.sourced ? <CheckCircle2 size={12} /> : <Megaphone size={12} />}
+                          {m.sourced ? 'Sent to suppliers' : m.options?.length ? 'Ask more suppliers for quotes' : 'Ask suppliers for quotes'}
+                        </button>
                       </div>
                     )}
                   </div>

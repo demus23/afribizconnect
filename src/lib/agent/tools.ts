@@ -76,6 +76,19 @@ export const TOOL_DEFINITIONS = [
       properties: {
         status: { type: 'string', enum: ['QUOTED', 'NEEDS_INFO', 'ANSWERED', 'NO_MATCH'] },
         reply_text: { type: 'string', description: 'The WhatsApp message to the buyer, in the buyer\'s language' },
+        request: {
+          type: 'object',
+          description: 'What the buyer asked for. Fill whenever product, quantity and destination are known (QUOTED and NO_MATCH), so it can be sent to suppliers.',
+          properties: {
+            product: { type: 'string', description: 'Short English product description incl. key specs, e.g. "Solar panel 450W mono"' },
+            quantity: { type: 'integer' },
+            unit: { type: 'string', description: 'piece, carton, kg, ...' },
+            destination_country: { type: 'string', description: 'ISO code: KE, UG, TZ, ET, NG, GH' },
+            category: { type: 'string', enum: ['Electronics', 'Solar', 'Auto Parts', 'Textiles', 'Apparel', 'Food', 'FMCG', 'Pharmaceuticals', 'Healthcare', 'Building Materials', 'Furniture', 'Cosmetics', 'Other'] },
+            details: { type: 'string', description: 'Specs, budget or deadline the buyer mentioned' },
+          },
+          required: ['product', 'quantity', 'destination_country', 'category'],
+        },
         options: {
           type: 'array',
           items: {
@@ -177,24 +190,62 @@ async function searchCatalog({ keywords = [], category, quantity }: Json) {
 }
 
 async function calculateLandedCost({ catalog_item_id, quantity, destination_country, shipping_mode }: Json) {
-  const code = resolveCountry(String(destination_country))
-  if (!code) return { error: `Destination "${destination_country}" not supported yet. Supported: ${Object.keys(DESTINATIONS).join(', ')}` }
-  const dest = DESTINATIONS[code]
-  const mode: ShippingMode = shipping_mode === 'sea' ? 'sea' : 'air'
-
   const item = await prisma.catalogItem.findUnique({ where: { id: String(catalog_item_id) }, include: { business: { select: { name: true, city: true } } } })
   if (!item) return { error: 'Catalog item not found' }
 
   const qty = Math.max(1, Math.floor(Number(quantity)))
   if (qty < item.moq) return { error: `Quantity ${qty} is below MOQ ${item.moq}` }
 
+  return landedCost({
+    catalogItemId: item.id,
+    product: item.name,
+    category: item.category,
+    hsCode: item.hsCode,
+    unit: item.unit,
+    unitPriceUsd: item.unitPriceUsd,
+    weightKgPerUnit: item.weightKgPerUnit,
+    supplier: item.business.name,
+    supplierCity: item.business.city,
+    quantity: qty,
+    destination: String(destination_country),
+    shippingMode: shipping_mode,
+    demo: isDemoRow(item),
+  })
+}
+
+/**
+ * Landed cost from plain numbers: used for catalog items and for supplier quotes
+ * on RFQs. Returns the same shape either way, so quote cards and documents work for both.
+ */
+export async function landedCost(p: {
+  catalogItemId?: string | null
+  product: string
+  category: string
+  hsCode?: string | null
+  unit: string
+  unitPriceUsd: number
+  weightKgPerUnit: number
+  supplier: string
+  supplierCity?: string | null
+  quantity: number
+  destination: string
+  shippingMode?: string
+  demo?: boolean
+}): Promise<Json> {
+  const code = resolveCountry(p.destination)
+  if (!code) return { error: `Destination "${p.destination}" not supported yet. Supported: ${Object.keys(DESTINATIONS).join(', ')}` }
+  const dest = DESTINATIONS[code]
+  const qty = Math.max(1, Math.floor(p.quantity))
+  const weightKg = p.weightKgPerUnit * qty
+  // Default like the agent: air under 300 kg, sea above.
+  const mode: ShippingMode = p.shippingMode === 'sea' || p.shippingMode === 'air' ? p.shippingMode : weightKg > 300 ? 'sea' : 'air'
+
   const r2 = (n: number) => Math.round(n * 100) / 100
-  const goods = item.unitPriceUsd * qty
-  const weightKg = item.weightKgPerUnit * qty
+  const goods = p.unitPriceUsd * qty
   const freight = Math.max(dest.freightMinUsd[mode], weightKg * dest.freightUsdPerKg[mode])
   const insurance = goods * INSURANCE_RATE
   const cif = goods + freight + insurance
-  const dutyRate = dest.duty[item.category] ?? dest.duty.default
+  const dutyRate = dest.duty[p.category] ?? dest.duty.default
   const duty = cif * dutyRate
   const levies = dest.leviesOnCif.map(l => ({ label: l.label, usd: r2(cif * l.rate) }))
   const taxes = dest.taxesOnDutiable.map(t => ({ label: t.label, usd: r2((cif + duty) * t.rate) }))
@@ -202,15 +253,15 @@ async function calculateLandedCost({ catalog_item_id, quantity, destination_coun
   const fx = await usdTo(dest.currency)
 
   return {
-    catalog_item_id: item.id,
-    product: item.name,
-    category: item.category,
-    hs_code: item.hsCode,
-    unit: item.unit,
-    unit_price_usd: item.unitPriceUsd,
+    catalog_item_id: p.catalogItemId ?? null,
+    product: p.product,
+    category: p.category,
+    hs_code: p.hsCode ?? null,
+    unit: p.unit,
+    unit_price_usd: p.unitPriceUsd,
     weight_kg: r2(weightKg),
-    supplier: item.business.name,
-    supplier_city: item.business.city,
+    supplier: p.supplier,
+    supplier_city: p.supplierCity ?? null,
     quantity: qty,
     destination: dest.name,
     destination_code: code,
@@ -233,7 +284,7 @@ async function calculateLandedCost({ catalog_item_id, quantity, destination_coun
     fx_rate: fx.rate,
     fx_live: fx.live,
     is_estimate: true,
-    demo_data: isDemoRow(item),
+    demo_data: !!p.demo,
   }
 }
 
