@@ -164,3 +164,45 @@ await resend.emails.send({
     `,
   })
 }
+
+const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
+
+// ── Quote request to a supplier (trade agent or RFQ Desk) ────
+export async function sendQuoteRequestEmail(email: string, name: string, request: string) {
+  const resend = getResend()
+  if (!resend) return
+  await resend.emails.send({
+    from: FROM, to: email,
+    subject: `Quote request: ${request.slice(0, 80)}`,
+    html: `
+      <div style="font-family:system-ui,sans-serif;max-width:600px;margin:0 auto;padding:40px 24px">
+        <h2 style="color:#0f172a">A buyer in Africa is asking for a price</h2>
+        <p style="color:#64748b">Hi ${esc(name)},</p>
+        <p style="color:#64748b">An AfriBizConnect buyer needs: <strong>${esc(request)}</strong>. Send your unit price, minimum order and lead time, and we'll show the buyer your quote with freight and duties worked out.</p>
+        <div style="margin:24px 0;text-align:center">
+          <a href="${process.env.NEXT_PUBLIC_APP_URL}/quote-requests" style="background:linear-gradient(135deg,#1e40af,#2563eb);color:white;padding:12px 28px;border-radius:12px;text-decoration:none;font-weight:700">
+            Send your quote →
+          </a>
+        </div>
+        <p style="color:#94a3b8;font-size:11px;text-align:center">You're receiving this because your business lists this product category on AfriBizConnect.</p>
+      </div>
+    `,
+  })
+}
+
+// ── Supplier's quote accepted ────────────────────────────────
+export async function sendQuoteAcceptedEmail(email: string, name: string, request: string) {
+  const resend = getResend()
+  if (!resend) return
+  await resend.emails.send({
+    from: FROM, to: email,
+    subject: `Your quote was accepted: ${request.slice(0, 80)}`,
+    html: `
+      <div style="font-family:system-ui,sans-serif;max-width:600px;margin:0 auto;padding:40px 24px">
+        <h2 style="color:#0f172a">Your quote was accepted</h2>
+        <p style="color:#64748b">Hi ${esc(name)},</p>
+        <p style="color:#64748b">The buyer accepted your quote for <strong>${esc(request)}</strong>. Our team will contact you to confirm stock, payment and pickup. Nothing is paid or shipped until then.</p>
+      </div>
+    `,
+  })
+}

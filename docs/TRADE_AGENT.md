@@ -93,3 +93,16 @@ Pooling and pay-later figures are computed in code and saved with the quote (`sr
 | Pilot metrics | Admin → Agent metrics (`/api/admin/agent-metrics?days=30`) | Requests, quote rate, time to quote (median, p90), orders, confirm rate, buyers and repeat buyers, top destinations. Excludes test and verification runs. |
 
 After pulling this change run `pnpm prisma db push` (adds `CatalogItem.isDemo`, default true so existing demo rows keep their label).
+
+## Sourcing requests (supplier quotes)
+
+When the catalog has nothing that matches, or the buyer wants more options, the request goes to suppliers as an RFQ, and their answers come back as quotes priced to the buyer's door.
+
+1. The agent fills `request` (product, quantity, unit, destination, category, details) in `submit_reply` on QUOTED and NO_MATCH replies.
+2. **Dashboard:** the assistant shows "Ask suppliers for quotes" → `POST /api/agent/rfq { requestId }`. **WhatsApp:** a NO_MATCH reply creates the RFQ automatically and tells the buyer how many suppliers were asked.
+3. `lib/rfq/sourcing.ts` `matchSuppliers` picks up to 8 supplier/distributor businesses that list the category or sell it in their live price list (demo businesses skipped; verified first, then trust score) and emails them.
+4. Suppliers answer under **Quote Requests** (`/quote-requests`, `GET/POST /api/quote-requests`): unit price, MOQ, lead time, weight per unit, validity. The buyer is emailed (dashboard) or messaged on WhatsApp with the landed estimate. Buyer names and phone numbers are never shown to suppliers.
+5. The buyer compares quotes on **RFQ Desk** (`GET /api/rfqs/quotes`), each with the same landed-cost maths as catalog quotes (`landedCost` in `lib/agent/tools.ts`), and accepts one (`POST /api/rfqs/quotes { quoteId }`). The RFQ is awarded exactly once, other quotes are declined, the supplier is emailed, and the choice becomes a `PENDING_CONFIRMATION` order in **Admin → Agent orders** (with documents). No payment or shipment is created.
+6. **Admin → Sourcing** lists every agent request and its quotes, so the team can accept on behalf of WhatsApp buyers or see requests no supplier matched.
+
+RFQ Desk posts use the same matching and emails (`inviteSuppliersForRfq`); `/api/rfqs/match` is now admin-only.

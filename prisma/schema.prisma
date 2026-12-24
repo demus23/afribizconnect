@@ -97,6 +97,7 @@ model Business {
   asSupplier         SupplierProfile?
   opportunities      InvestmentOpportunity[]
   rfqs               RFQ[]
+  quotesGiven        RFQQuote[]         @relation("SupplierQuotes")
   shipments          Shipment[]
   logisticsQuotes    LogisticsQuote[]
   catalogItems       CatalogItem[]
@@ -154,27 +155,62 @@ model InvestmentOpportunity {
 }
 
 model RFQ {
-  id              String    @id @default(cuid())
-  businessId      String
-  business        Business  @relation(fields: [businessId], references: [id])
-  title           String
-  description     String
-  category        String
-  quantity        String
-  unit            String
-  targetPrice     Float?
-  currency        String    @default("USD")
-  deliveryCountry String
-  deliveryDate    DateTime?
-  requirements    String[]
-  status          RFQStatus @default(OPEN)
-  responseCount   Int       @default(0)
-  expiresAt       DateTime
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  id                 String     @id @default(cuid())
+  // Buyer's business. Empty for a WhatsApp buyer without an account (see buyerPhone).
+  businessId         String?
+  business           Business?  @relation(fields: [businessId], references: [id])
+  buyerPhone         String?
+  title              String
+  description        String
+  category           String
+  quantity           String
+  unit               String
+  targetPrice        Float?
+  currency           String     @default("USD")
+  deliveryCountry    String
+  deliveryDate       DateTime?
+  requirements       String[]
+  status             RFQStatus  @default(OPEN)
+  responseCount      Int        @default(0)
+  // "manual" = posted on RFQ Desk; "agent" = sent by the trade agent when the catalog had no match.
+  source             String     @default("manual")
+  agentRequestId     String?
+  invitedBusinessIds String[]   @default([])
+  quotes             RFQQuote[]
+  expiresAt          DateTime
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
 
   @@index([category])
   @@index([status])
+  @@index([agentRequestId])
+}
+
+enum RFQQuoteStatus {
+  SUBMITTED
+  ACCEPTED
+  DECLINED
+}
+
+/// A supplier's price for an RFQ. One per supplier per RFQ; editable until the buyer decides.
+model RFQQuote {
+  id                 String         @id @default(cuid())
+  rfqId              String
+  rfq                RFQ            @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  supplierBusinessId String
+  supplier           Business       @relation("SupplierQuotes", fields: [supplierBusinessId], references: [id])
+  unitPriceUsd       Float
+  moq                Int            @default(1)
+  leadTimeDays       Int
+  weightKgPerUnit    Float
+  notes              String?
+  validUntil         DateTime
+  status             RFQQuoteStatus @default(SUBMITTED)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  @@unique([rfqId, supplierBusinessId])
+  @@index([supplierBusinessId])
 }
 
 model LogisticsQuote {

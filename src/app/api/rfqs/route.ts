@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { createClient } from '@/lib/supabase/server'
+import { inviteSuppliersForRfq } from '@/lib/rfq/sourcing'
 
 export async function GET() {
   const supabase = await createClient()
@@ -87,14 +88,10 @@ export async function POST(request: NextRequest) {
       }
     })
 
-    // Trigger matching engine in background (fire and forget)
-    fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/rfqs/match`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ rfqId: rfq.id }),
-    }).catch(console.error)
+    // Invite matching suppliers to quote (by email; they answer under Quote Requests).
+    const invited = await inviteSuppliersForRfq(rfq.id).catch((e) => { console.error('RFQ invite failed', e); return 0 })
 
-    return NextResponse.json({ rfq, message: 'RFQ posted and suppliers are being notified' })
+    return NextResponse.json({ rfq, invited, message: invited ? `RFQ posted and ${invited} suppliers were asked to quote` : 'RFQ posted. No matching suppliers yet; our team will source it.' })
   } catch (error) {
     console.error('RFQ POST error:', error)
     return NextResponse.json({ error: 'Failed to create RFQ' }, { status: 500 })
