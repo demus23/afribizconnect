@@ -77,9 +77,13 @@ async function processMessage(msg: any) {
       return
     }
 
-    await sendText(from, 'Got it, pricing that for you now. This takes about 30 seconds.')
     const started = Date.now()
-    const result = await handleBuyerMessage({ channel: 'whatsapp', buyerPhone: from, text })
+    // Quick replies (a greeting, a question) go out as they are. Only a reply still
+    // being worked on after a few seconds, i.e. a real quote, gets a "working on it" note first.
+    const working = setTimeout(() => {
+      sendText(from, 'Got it, pricing that for you now. This takes about 30 seconds.').catch(() => {})
+    }, 4000)
+    const result = await handleBuyerMessage({ channel: 'whatsapp', buyerPhone: from, text }).finally(() => clearTimeout(working))
     console.log('WhatsApp reply ready', { ms: Date.now() - started, status: result.status })
     let reply = result.replyText
     // Nothing in the catalog: ask matching suppliers for quotes; their prices come back here.
