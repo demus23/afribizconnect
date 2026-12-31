@@ -1,6 +1,7 @@
 'use client'
 import { useState, useRef, useEffect, Fragment, type ReactNode } from 'react'
-import { X, Send, Loader2, User, Minimize2, Maximize2, Sparkles, Plane, Ship, Megaphone, ChevronDown, ChevronUp, CheckCircle2, ShieldCheck, FileText, Boxes, CalendarClock } from 'lucide-react'
+import { whatsappLink, WHATSAPP_DISPLAY } from '@/lib/whatsapp-link'
+import { X, Send, Loader2, User, Minimize2, Maximize2, Sparkles, Plane, Ship, Megaphone, MessageCircle, ChevronDown, ChevronUp, CheckCircle2, ShieldCheck, FileText, Boxes, CalendarClock } from 'lucide-react'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -301,6 +302,12 @@ export default function TradeAssistant() {
               <div style={{ fontSize: '13px', fontWeight: 700, color: INK }}>AfriBiz Trade Agent</div>
               {!mini && <div style={{ fontSize: '10px', color: GREEN }}>● Sources Dubai suppliers · estimates landed cost</div>}
             </div>
+            {!mini && (
+              <a href={whatsappLink()} target="_blank" rel="noopener noreferrer" title={`Chat with the agent on WhatsApp: ${WHATSAPP_DISPLAY}`}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '10px', fontWeight: 800, padding: '5px 9px', borderRadius: '999px', background: '#25D36622', border: '1px solid #25D36666', color: '#25D366', textDecoration: 'none' }}>
+                <MessageCircle size={12} /> WhatsApp
+              </a>
+            )}
             <button onClick={() => setMini(m => !m)} aria-label={mini ? 'Expand' : 'Minimise'} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px', color: '#4A5568' }}>
               {mini ? <Maximize2 size={14} /> : <Minimize2 size={14} />}
             </button>
@@ -330,6 +337,11 @@ export default function TradeAssistant() {
                         </button>
                       ))}
                     </div>
+                    <a href={whatsappLink('200 solar lanterns to Nairobi')} target="_blank" rel="noopener noreferrer"
+                      style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px', padding: '9px 12px', borderRadius: '8px', background: '#25D36614', border: '1px solid #25D36644', color: INK, fontSize: '11px', textDecoration: 'none' }}>
+                      <MessageCircle size={14} color="#25D366" />
+                      <span>Prefer WhatsApp? Message the same agent on <b style={{ color: '#25D366' }}>{WHATSAPP_DISPLAY}</b>.</span>
+                    </a>
                   </div>
                 )}
 
