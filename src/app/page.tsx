@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState, useRef } from 'react'
 import Link from 'next/link'
+import { whatsappLink, WHATSAPP_DISPLAY } from '@/lib/whatsapp-link'
 
 const TICKER_ITEMS = [
   { pair:'USD/NGN', val:'1,587.40', chg:'+0.32%', up:true },
@@ -99,14 +100,20 @@ export default function HomePage() {
             Institutional-grade supplier sourcing, investment deal flow, freight intelligence, and trade finance — unified for cross-border business across 54 African markets.
           </p>
 
-          <div style={{ display:'flex', gap:'10px', flexWrap:'wrap', marginBottom:'60px' }}>
+          <div style={{ display:'flex', gap:'10px', flexWrap:'wrap', marginBottom:'14px' }}>
             <Link href="/register" style={{ display:'inline-flex', alignItems:'center', gap:'8px', padding:'12px 28px', background:'#C9A84C', color:'#0A0E1A', borderRadius:'4px', textDecoration:'none', fontWeight:700, fontSize:'13px' }}>
               Request access →
             </Link>
             <Link href="/dashboard" style={{ display:'inline-flex', alignItems:'center', gap:'8px', padding:'12px 28px', background:'transparent', color:'#E8EDF5', border:'1px solid #1A2540', borderRadius:'4px', textDecoration:'none', fontWeight:600, fontSize:'13px' }}>
               View platform
             </Link>
+            <a href={whatsappLink('200 solar lanterns to Nairobi')} target="_blank" rel="noopener noreferrer" style={{ display:'inline-flex', alignItems:'center', gap:'8px', padding:'12px 28px', background:'#25D366', color:'#0A0E1A', borderRadius:'4px', textDecoration:'none', fontWeight:700, fontSize:'13px' }}>
+              Get a quote on WhatsApp
+            </a>
           </div>
+          <p style={{ fontSize:'12px', color:'#4A5568', marginBottom:'48px', maxWidth:'560px' }}>
+            Message the AfriBiz Trade Agent on {WHATSAPP_DISPLAY}: tell it what you need and where, and it replies with Dubai supplier prices delivered to your door.
+          </p>
 
           {/* Stats — responsive grid */}
           <div className="stats-grid">
